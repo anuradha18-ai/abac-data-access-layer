@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "abac-data-access-layer"
+version = "1.0.0"
+description = "Attribute-based access control (ABAC) data access layer for a multi-tenant analytics platform"
+requires-python = ">=3.9"
+dependencies = []  # standard library only
+
+[project.scripts]
+abac-dal = "abac_dal.cli:main"
+
+[tool.setuptools]
+packages = ["abac_dal"]
+
+[tool.setuptools.package-data]
+abac_dal = ["static/*.html"]

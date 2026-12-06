@@ -1,0 +1,151 @@
+{
+  "policies": [
+    {
+      "id": "D-001",
+      "description": "Accounts that are not active are denied everywhere",
+      "effect": "deny",
+      "condition": {"not": {"attr": "subject.account_status", "op": "eq", "value": "active"}}
+    },
+    {
+      "id": "D-002",
+      "description": "Confidential and restricted data is unreachable from untrusted networks",
+      "effect": "deny",
+      "condition": {"all": [
+        {"attr": "resource.sensitivity_level", "op": "gte", "value": 2},
+        {"attr": "environment.network_zone", "op": "not_in", "value": ["corp", "vpn"]}
+      ]}
+    },
+    {
+      "id": "D-003",
+      "description": "Restricted data is only available on weekdays between 07:00 and 19:59 UTC",
+      "effect": "deny",
+      "condition": {"all": [
+        {"attr": "resource.sensitivity_level", "op": "gte", "value": 3},
+        {"any": [
+          {"not": {"attr": "environment.hour", "op": "between", "value": [7, 19]}},
+          {"attr": "environment.weekday", "op": "in", "value": ["saturday", "sunday"]}
+        ]}
+      ]}
+    },
+    {
+      "id": "D-004",
+      "description": "Requests for more than 10,000 rows are refused",
+      "effect": "deny",
+      "condition": {"attr": "action.requested_rows", "op": "gt", "value": 10000}
+    },
+
+    {
+      "id": "A-001",
+      "description": "Employees read same-tenant data up to their clearance; confidential and restricted tables also need a matching department",
+      "effect": "allow",
+      "actions": ["read"],
+      "condition": {"all": [
+        {"attr": "subject.user_type", "op": "eq", "value": "employee"},
+        {"attr": "subject.tenant_id", "op": "eq", "ref": "resource.tenant_id"},
+        {"attr": "subject.clearance_level", "op": "gte", "ref": "resource.sensitivity_level"},
+        {"attr": "environment.mfa_verified", "op": "eq", "value": true},
+        {"attr": "environment.device_managed", "op": "eq", "value": true},
+        {"any": [
+          {"attr": "resource.sensitivity_level", "op": "lte", "value": 1},
+          {"attr": "subject.department", "op": "eq", "ref": "resource.domain"}
+        ]}
+      ]},
+      "obligations": {"visible_column_tags": ["general"], "max_rows": 5000}
+    },
+    {
+      "id": "A-002",
+      "description": "PII-trained employees see unmasked PII columns",
+      "effect": "allow",
+      "extends": "A-001",
+      "actions": ["read"],
+      "condition": {"attr": "subject.pii_training", "op": "eq", "value": true},
+      "obligations": {"visible_column_tags": ["pii"]}
+    },
+    {
+      "id": "A-003",
+      "description": "HR and finance staff with top clearance see financial columns",
+      "effect": "allow",
+      "extends": "A-001",
+      "actions": ["read"],
+      "condition": {"all": [
+        {"attr": "subject.department", "op": "in", "value": ["hr", "finance"]},
+        {"attr": "subject.clearance_level", "op": "gte", "value": 3}
+      ]},
+      "obligations": {"visible_column_tags": ["financial"]}
+    },
+    {
+      "id": "A-004",
+      "description": "Partners with a valid data-sharing agreement read shareable internal data of the tenants they partner with, limited to their regions",
+      "effect": "allow",
+      "actions": ["read"],
+      "condition": {"all": [
+        {"attr": "subject.user_type", "op": "eq", "value": "partner"},
+        {"attr": "resource.tenant_id", "op": "in", "ref": "subject.partner_of"},
+        {"attr": "resource.partner_shareable", "op": "eq", "value": true},
+        {"attr": "resource.sensitivity_level", "op": "lte", "value": 1},
+        {"attr": "subject.dsa_expiry", "op": "gte", "ref": "environment.date"},
+        {"attr": "environment.network_zone", "op": "in", "value": ["corp", "vpn"]},
+        {"attr": "environment.mfa_verified", "op": "eq", "value": true}
+      ]},
+      "obligations": {
+        "visible_column_tags": ["general"],
+        "max_rows": 500,
+        "row_filters": [{"column": "region", "op": "in", "ref": "subject.regions"}]
+      }
+    },
+    {
+      "id": "A-005",
+      "description": "Active contractors read internal data of their own department and tenant from trusted networks and devices",
+      "effect": "allow",
+      "actions": ["read"],
+      "condition": {"all": [
+        {"attr": "subject.user_type", "op": "eq", "value": "contractor"},
+        {"attr": "subject.tenant_id", "op": "eq", "ref": "resource.tenant_id"},
+        {"attr": "resource.sensitivity_level", "op": "lte", "value": 1},
+        {"attr": "subject.department", "op": "eq", "ref": "resource.domain"},
+        {"attr": "subject.contract_end_date", "op": "gte", "ref": "environment.date"},
+        {"attr": "environment.network_zone", "op": "in", "value": ["corp", "vpn"]},
+        {"attr": "environment.mfa_verified", "op": "eq", "value": true},
+        {"attr": "environment.device_managed", "op": "eq", "value": true}
+      ]},
+      "obligations": {"visible_column_tags": ["general"], "max_rows": 200}
+    },
+    {
+      "id": "A-006",
+      "description": "Public reference data is readable by any active account",
+      "effect": "allow",
+      "actions": ["read"],
+      "condition": {"attr": "resource.sensitivity_level", "op": "eq", "value": 0},
+      "obligations": {"visible_column_tags": ["general"], "max_rows": 1000}
+    },
+    {
+      "id": "A-007",
+      "description": "Employees export same-tenant non-restricted data from the corporate network; confidential tables also need a matching department",
+      "effect": "allow",
+      "actions": ["export"],
+      "condition": {"all": [
+        {"attr": "subject.user_type", "op": "eq", "value": "employee"},
+        {"attr": "subject.tenant_id", "op": "eq", "ref": "resource.tenant_id"},
+        {"attr": "subject.clearance_level", "op": "gte", "value": 2},
+        {"attr": "resource.sensitivity_level", "op": "lte", "value": 2},
+        {"any": [
+          {"attr": "resource.sensitivity_level", "op": "lte", "value": 1},
+          {"attr": "subject.department", "op": "eq", "ref": "resource.domain"}
+        ]},
+        {"attr": "environment.network_zone", "op": "eq", "value": "corp"},
+        {"attr": "environment.mfa_verified", "op": "eq", "value": true},
+        {"attr": "environment.device_managed", "op": "eq", "value": true}
+      ]},
+      "obligations": {"visible_column_tags": ["general"], "max_rows": 10000}
+    },
+    {
+      "id": "A-008",
+      "description": "PII-trained employees receive unmasked PII in exports",
+      "effect": "allow",
+      "extends": "A-007",
+      "actions": ["export"],
+      "condition": {"attr": "subject.pii_training", "op": "eq", "value": true},
+      "obligations": {"visible_column_tags": ["pii"]}
+    }
+  ]
+}

@@ -1,0 +1,387 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Access decisions · ABAC data layer</title>
+<style>
+  :root {
+    --paper: #e9edf1;
+    --surface: #ffffff;
+    --ink: #17212b;
+    --muted: #55667a;
+    --line: #c9d3dd;
+    --navy: #1f3a5f;
+    --allow: #0b6e5f;
+    --allow-bg: #ddf1ec;
+    --deny: #b3261e;
+    --deny-bg: #f8e1df;
+    --mask: #8a5b00;
+    --mask-bg: #fbefc9;
+    --sans: "Avenir Next", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-padding-top: 1rem; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 15px/1.5 var(--sans); }
+  :focus-visible { outline: 3px solid var(--navy); outline-offset: 2px; }
+
+  header { padding: 1.5rem clamp(1rem, 4vw, 3rem) 0; }
+  h1 { margin: 0; font-size: 1.6rem; font-weight: 700; letter-spacing: -0.01em; }
+  header p { margin: .25rem 0 0; color: var(--muted); max-width: 68ch; }
+  h2 { margin: 0 0 .75rem; font-size: 1.05rem; font-weight: 700; }
+  h3 { margin: 1.25rem 0 .5rem; font-size: .95rem; }
+
+  main { display: grid; gap: 1.25rem; padding: 1.25rem clamp(1rem, 4vw, 3rem) 3rem; }
+  .top { display: grid; gap: 1.25rem; grid-template-columns: minmax(280px, 340px) 1fr; align-items: start; }
+  @media (max-width: 860px) { .top { grid-template-columns: 1fr; } }
+  section { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 1.1rem 1.25rem; min-width: 0; }
+
+  label { display: block; margin: .75rem 0 .2rem; font-weight: 600; font-size: .85rem; }
+  select, input, button { font: inherit; }
+  select, input { width: 100%; padding: .45rem .55rem; border: 1px solid var(--line); border-radius: 4px; background: #fff; color: var(--ink); }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; }
+  button { cursor: pointer; border: 1px solid var(--navy); background: var(--navy); color: #fff; padding: .55rem 1rem; border-radius: 4px; font-weight: 600; }
+  button.quiet { background: transparent; color: var(--navy); }
+  button:disabled { opacity: .6; cursor: progress; }
+  .hint { color: var(--muted); font-size: .82rem; margin: .25rem 0 0; }
+
+  dl.attrs { display: grid; grid-template-columns: auto 1fr; gap: .1rem .75rem; margin: .5rem 0 0; font-size: .82rem; }
+  dl.attrs dt { color: var(--muted); }
+  dl.attrs dd { margin: 0; font-family: var(--mono); overflow-wrap: anywhere; }
+
+  /* verdict */
+  .verdict { border-left: 6px solid var(--line); padding: .6rem 1rem; border-radius: 0 4px 4px 0; background: var(--paper); }
+  .verdict strong { font-size: 1.6rem; letter-spacing: -0.01em; }
+  .verdict.allow { border-color: var(--allow); background: var(--allow-bg); color: var(--allow); }
+  .verdict.deny { border-color: var(--deny); background: var(--deny-bg); color: var(--deny); }
+  .verdict.rejected { border-color: var(--mask); background: var(--mask-bg); color: var(--mask); }
+  .verdict p { margin: .1rem 0 0; color: var(--ink); }
+  .chips { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .75rem; }
+  .chip { font-size: .8rem; padding: .15rem .55rem; border: 1px solid var(--line); border-radius: 99px; background: var(--paper); }
+  .chip.mask { background: var(--mask-bg); border-color: #e6cf8e; color: var(--mask); }
+
+  /* trace rail: the vertical line links the policies in the order they were evaluated */
+  ol.rail { list-style: none; margin: 0; padding: 0 0 0 1.1rem; border-left: 2px solid var(--line); }
+  ol.rail li { position: relative; padding: 0 0 .85rem .9rem; }
+  ol.rail li::before { content: ""; position: absolute; left: -1.55rem; top: .3rem; width: .85rem; height: .85rem; border-radius: 50%; background: var(--surface); border: 2px solid var(--line); }
+  ol.rail li.allow-hit::before { background: var(--allow); border-color: var(--allow); }
+  ol.rail li.deny-hit::before { background: var(--deny); border-color: var(--deny); }
+  ol.rail li.unsure::before { background: var(--mask); border-color: var(--mask); }
+  .rail .id { font-weight: 700; font-family: var(--mono); }
+  .rail .state { margin-left: .4rem; color: var(--muted); }
+  .rail .decided { margin-left: .4rem; font-size: .75rem; font-weight: 700; padding: 0 .4rem; border-radius: 3px; background: var(--ink); color: #fff; }
+  .rail .desc { display: block; color: var(--muted); font-size: .85rem; }
+  .rail code { display: block; font: .78rem/1.4 var(--mono); color: var(--ink); overflow-wrap: anywhere; }
+
+  /* tables */
+  .scroll { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; font-size: .85rem; }
+  th, td { text-align: left; padding: .35rem .6rem; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  th { font-weight: 700; color: var(--muted); background: var(--paper); }
+  th.masked { color: var(--mask); }
+  td.masked { background: var(--mask-bg); color: var(--mask); font-family: var(--mono); }
+  td.null { color: var(--muted); font-style: italic; }
+  .matrix td button { width: 100%; border: 0; border-radius: 3px; padding: .35rem .5rem; font-weight: 600; font-size: .82rem; }
+  .cell-allow { background: var(--allow-bg); color: var(--allow); }
+  .cell-masked { background: var(--mask-bg); color: var(--mask); }
+  .cell-deny { background: var(--deny-bg); color: var(--deny); }
+  .matrix th:first-child, .matrix td:first-child { font-weight: 700; }
+
+  .toolbar { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; margin-bottom: .75rem; }
+  .toolbar select { width: auto; }
+  .badge { display: inline-block; padding: 0 .45rem; border-radius: 3px; font-weight: 700; font-size: .78rem; }
+  .badge.allow, .badge.executed { background: var(--allow-bg); color: var(--allow); }
+  .badge.deny, .badge.denied { background: var(--deny-bg); color: var(--deny); }
+  .badge.rejected { background: var(--mask-bg); color: var(--mask); }
+  tr.event { cursor: pointer; }
+  tr.event:hover { background: var(--paper); }
+  pre.json { margin: 0; padding: .75rem; background: var(--paper); font: .78rem/1.45 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+  .counts { color: var(--muted); font-size: .85rem; }
+  .error { color: var(--deny); font-weight: 600; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Access decisions</h1>
+  <p>Pick a person, a table and the situation they are in. The policy engine decides from attributes alone, and every decision lands in the audit log below.</p>
+</header>
+
+<main>
+  <div class="top">
+    <section aria-labelledby="request-h">
+      <h2 id="request-h">Request</h2>
+      <form id="request" autocomplete="off">
+        <label for="persona">Who is asking</label>
+        <select id="persona"></select>
+        <dl class="attrs" id="persona-attrs"></dl>
+
+        <label for="table">Table</label>
+        <select id="table"></select>
+
+        <div class="pair">
+          <div><label for="action">Action</label><select id="action"></select></div>
+          <div><label for="limit">Row limit</label><input id="limit" type="number" min="1" placeholder="default"></div>
+        </div>
+
+        <label for="env">Where they are</label>
+        <select id="env"></select>
+        <p class="hint" id="env-hint"></p>
+
+        <label for="time">When (UTC)</label>
+        <select id="time"></select>
+
+        <label for="tenant">Tenant whose data is requested</label>
+        <input id="tenant" placeholder="their own tenant">
+        <p class="hint">Partners must name the tenant they work with, for example acme.</p>
+
+        <p style="margin:1rem 0 0"><button type="submit" id="run">Check access</button></p>
+      </form>
+    </section>
+
+    <section aria-labelledby="result-h" aria-live="polite">
+      <h2 id="result-h">Decision</h2>
+      <div id="result"><p class="hint">Choose a request and select Check access.</p></div>
+    </section>
+  </div>
+
+  <section aria-labelledby="matrix-h">
+    <h2 id="matrix-h">Who can reach what</h2>
+    <div class="toolbar">
+      <button type="button" id="run-matrix" class="quiet">Evaluate every person and table</button>
+      <span class="hint">Uses the action, place and time chosen above. Each cell is a real, audited request; select one to inspect it.</span>
+    </div>
+    <div class="scroll" id="matrix"></div>
+  </section>
+
+  <section aria-labelledby="audit-h">
+    <h2 id="audit-h">Audit log</h2>
+    <div class="toolbar">
+      <label style="margin:0" for="audit-filter">Show</label>
+      <select id="audit-filter">
+        <option value="">All events</option>
+        <option value="decision">Decisions only</option>
+        <option value="enforcement">Data served only</option>
+        <option value="deny">Denied decisions</option>
+      </select>
+      <label style="margin:0"><input type="checkbox" id="live" checked style="width:auto"> Refresh every 3 seconds</label>
+      <span class="counts" id="counts"></span>
+    </div>
+    <div class="scroll"><table id="audit"><thead><tr>
+      <th>Time (UTC)</th><th>Event</th><th>Decision</th><th>Subject</th><th>Action</th><th>Resource</th><th>Outcome</th><th>Detail</th>
+    </tr></thead><tbody></tbody></table></div>
+  </section>
+</main>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+
+// Build DOM with textContent only: audit data contains caller-supplied strings.
+function el(tag, props = {}, ...kids) {
+  const node = document.createElement(tag);
+  for (const [key, value] of Object.entries(props)) {
+    if (key === "class") node.className = value;
+    else if (key.startsWith("on")) node.addEventListener(key.slice(2), value);
+    else if (value !== false && value != null) node.setAttribute(key, value);
+  }
+  for (const kid of kids.flat()) if (kid != null) node.append(kid instanceof Node ? kid : document.createTextNode(String(kid)));
+  return node;
+}
+
+async function api(path, options) {
+  const response = await fetch(path, options);
+  const body = await response.json();
+  if (!response.ok) throw new Error(body.error || response.statusText);
+  return body;
+}
+
+let meta = null;
+const policyText = {};
+const expanded = new Set();
+
+function fillSelect(select, items, label = (i) => i, value = (i) => i) {
+  select.replaceChildren(...items.map((i) => el("option", { value: value(i) }, label(i))));
+}
+
+function showPersonaAttributes() {
+  const persona = meta.personas.find((p) => p.id === $("persona").value);
+  $("persona-attrs").replaceChildren(...Object.entries(persona.attributes).flatMap(
+    ([k, v]) => [el("dt", {}, k), el("dd", {}, Array.isArray(v) ? v.join(", ") : String(v))]));
+}
+
+function showEnvironmentHint() {
+  const env = meta.environments.find((e) => e.id === $("env").value);
+  $("env-hint").textContent = `${env.description} · ${env.ip_address}`;
+}
+
+function formBody() {
+  const limit = $("limit").value;
+  return {
+    persona: $("persona").value, table: $("table").value, action: $("action").value,
+    env: $("env").value, time: $("time").value, tenant: $("tenant").value.trim(),
+    limit: limit ? Number(limit) : null,
+  };
+}
+
+// ---------------------------------------------------------------- decision view
+
+function verdictBlock(res) {
+  const allowed = res.effect === "allow";
+  const kind = res.status === "executed" ? "allow" : allowed ? "rejected" : "deny";
+  const title = res.status === "executed" ? "Allowed" : allowed ? "Allowed, but not served" : "Denied";
+  return el("div", { class: `verdict ${kind}` },
+    el("strong", {}, title),
+    el("p", {}, allowed ? res.message : res.reason),
+    el("p", { class: "hint" }, `Decision ${res.decision_id} · evaluated in ${res.evaluation_ms} ms`));
+}
+
+function obligationChips(res) {
+  const chips = [];
+  if (res.status !== "executed") return null;
+  if (res.masked_columns.length) chips.push(el("span", { class: "chip mask" }, `Masked: ${res.masked_columns.join(", ")}`));
+  for (const f of res.obligations.row_filters) chips.push(el("span", { class: "chip" }, `Row filter: ${f}`));
+  chips.push(el("span", { class: "chip" }, `Limit ${res.limit_applied}${res.truncated ? " (more rows exist)" : ""}`));
+  return el("div", { class: "chips" }, chips);
+}
+
+function dataTable(res) {
+  if (!res.rows.length) return null;
+  const masked = new Set(res.masked_columns);
+  const head = el("tr", {}, res.columns.map((c) => el("th", { class: masked.has(c) ? "masked" : "" }, masked.has(c) ? `${c} (masked)` : c)));
+  const body = res.rows.map((row) => el("tr", {}, res.columns.map((c) =>
+    row[c] === null ? el("td", { class: "null" }, "null") : el("td", { class: masked.has(c) ? "masked" : "" }, row[c]))));
+  return el("div", { class: "scroll" }, el("table", {}, el("thead", {}, head), el("tbody", {}, body)));
+}
+
+function traceRail(res) {
+  const decided = new Set(res.determining_policies);
+  const items = res.policy_trace.map((t) => {
+    const hit = t.outcome === "applicable";
+    const cls = t.outcome === "indeterminate" ? "unsure" : hit ? `${t.effect}-hit` : "";
+    const state = t.outcome === "applicable" ? "applies" : t.outcome === "indeterminate" ? "undetermined, treated as a match for deny rules" : "does not apply";
+    return el("li", { class: cls },
+      el("span", { class: "id" }, t.policy),
+      el("span", { class: "state" }, `${t.effect} rule ${state}`),
+      decided.has(t.policy) ? el("span", { class: "decided" }, "decisive") : null,
+      el("span", { class: "desc" }, policyText[t.policy] || ""),
+      t.why.map((w) => el("code", {}, w)));
+  });
+  return [el("h3", {}, "Policy trace"),
+          el("p", { class: "hint" }, "Deny rules are checked first, then allow rules, in this order. No applicable allow rule means deny."),
+          el("ol", { class: "rail" }, items)];
+}
+
+function renderResult(res) {
+  $("result").replaceChildren(verdictBlock(res), obligationChips(res), dataTable(res), ...traceRail(res));
+}
+
+async function runRequest(event) {
+  if (event) event.preventDefault();
+  $("run").disabled = true;
+  try {
+    renderResult(await api("/api/access", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(formBody()) }));
+    loadAudit();
+  } catch (err) {
+    $("result").replaceChildren(el("p", { class: "error" }, err.message));
+  } finally {
+    $("run").disabled = false;
+  }
+}
+
+// ---------------------------------------------------------------- matrix
+
+async function runMatrix() {
+  const b = formBody();
+  $("run-matrix").disabled = true;
+  try {
+    const data = await api(`/api/matrix?env=${b.env}&time=${b.time}&action=${encodeURIComponent(b.action)}`);
+    const label = { allow: "Allowed", masked: "Masked", deny: "Denied" };
+    const head = el("tr", {}, [el("th", {}, "Person"), ...data.tables.map((t) => el("th", {}, t))]);
+    const rows = data.rows.map((row) => el("tr", {}, [el("td", {}, row.persona), ...data.tables.map((t) => {
+      const cell = row.cells[t];
+      return el("td", {}, el("button", {
+        type: "button", class: `cell-${cell.status}`,
+        title: cell.policies.length ? `Decided by ${cell.policies.join(", ")}` : "No allow policy applied",
+        onclick: () => inspect(row.persona, t),
+      }, label[cell.status]));
+    })]));
+    $("matrix").replaceChildren(el("table", { class: "matrix" }, el("thead", {}, head), el("tbody", {}, rows)));
+    loadAudit();
+  } catch (err) {
+    $("matrix").replaceChildren(el("p", { class: "error" }, err.message));
+  } finally {
+    $("run-matrix").disabled = false;
+  }
+}
+
+function inspect(persona, table) {
+  $("persona").value = persona;
+  $("table").value = table;
+  showPersonaAttributes();
+  const subject = meta.personas.find((p) => p.id === persona);
+  $("tenant").value = (subject.attributes.partner_of || [])[0] || "";
+  runRequest();
+  $("result-h").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+// ---------------------------------------------------------------- audit log
+
+function auditRow(e) {
+  const outcome = e.effect || e.status;
+  const target = typeof e.resource === "object" ? e.resource.name : e.resource;
+  const detail = e.event === "decision" ? e.reason
+    : `${e.rows_returned} row(s)${e.columns_masked.length ? ` · masked: ${e.columns_masked.join(", ")}` : ""}${e.status !== "executed" ? ` · ${e.message}` : ""}`;
+  const key = `${e.event}:${e.decision_id}`;
+  const open = expanded.has(key);
+  const row = el("tr", { class: "event", tabindex: "0", "aria-expanded": String(open),
+    onclick: () => { open ? expanded.delete(key) : expanded.add(key); loadAudit(); },
+    onkeydown: (ev) => { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); ev.currentTarget.click(); } } },
+    el("td", {}, e.logged_at.slice(11, 23)), el("td", {}, e.event), el("td", {}, el("code", {}, e.decision_id)),
+    el("td", {}, e.subject), el("td", {}, e.action), el("td", {}, target),
+    el("td", {}, el("span", { class: `badge ${outcome}` }, outcome)), el("td", {}, detail));
+  if (!open) return [row];
+  return [row, el("tr", {}, el("td", { colspan: "8" }, el("pre", { class: "json" }, JSON.stringify(e, null, 2))))];
+}
+
+async function loadAudit() {
+  const choice = $("audit-filter").value;
+  const params = new URLSearchParams({ limit: "40" });
+  if (choice === "deny") params.set("effect", "deny");
+  else if (choice) params.set("event", choice);
+  try {
+    const data = await api(`/api/audit?${params}`);
+    $("audit").tBodies[0].replaceChildren(...data.events.flatMap(auditRow));
+    const c = data.counts;
+    $("counts").textContent = `${c.allow || 0} allowed · ${c.deny || 0} denied · ${c.executed || 0} served · ${c.rejected || 0} rejected`;
+  } catch (err) {
+    $("counts").textContent = err.message;
+  }
+}
+
+// ---------------------------------------------------------------- startup
+
+async function init() {
+  meta = await api("/api/meta");
+  meta.policies.forEach((p) => { policyText[p.id] = p.description; });
+  fillSelect($("persona"), meta.personas, (p) => `${p.id} · ${p.title}`, (p) => p.id);
+  fillSelect($("table"), meta.tables, (t) => `${t.name} (${t.classification})`, (t) => t.name);
+  fillSelect($("action"), meta.actions);
+  fillSelect($("env"), meta.environments, (e) => e.id, (e) => e.id);
+  fillSelect($("time"), meta.times, (t) => t.replace("_", " "), (t) => t);
+  showPersonaAttributes();
+  showEnvironmentHint();
+
+  $("persona").addEventListener("change", showPersonaAttributes);
+  $("env").addEventListener("change", showEnvironmentHint);
+  $("request").addEventListener("submit", runRequest);
+  $("run-matrix").addEventListener("click", runMatrix);
+  $("audit-filter").addEventListener("change", loadAudit);
+  setInterval(() => { if ($("live").checked) loadAudit(); }, 3000);
+  loadAudit();
+}
+
+init().catch((err) => { $("result").replaceChildren(el("p", { class: "error" }, `Could not load the dashboard: ${err.message}`)); });
+</script>
+</body>
+</html>

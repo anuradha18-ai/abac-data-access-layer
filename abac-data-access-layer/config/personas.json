@@ -1,0 +1,54 @@
+{
+  "personas": [
+    {
+      "id": "alice",
+      "title": "Sales analyst at Acme (employee, no PII training)",
+      "attributes": {
+        "tenant_id": "acme", "department": "sales", "user_type": "employee",
+        "clearance_level": 2, "account_status": "active", "pii_training": false
+      }
+    },
+    {
+      "id": "bob",
+      "title": "HR manager at Acme (employee, PII-trained, top clearance)",
+      "attributes": {
+        "tenant_id": "acme", "department": "hr", "user_type": "employee",
+        "clearance_level": 3, "account_status": "active", "pii_training": true
+      }
+    },
+    {
+      "id": "priya",
+      "title": "Northwind partner analyst (external, EMEA only)",
+      "attributes": {
+        "tenant_id": "northwind", "department": "partner_success", "user_type": "partner",
+        "clearance_level": 1, "account_status": "active", "pii_training": false,
+        "partner_of": ["acme"], "regions": ["EMEA"], "dsa_expiry": "2027-06-30"
+      }
+    },
+    {
+      "id": "carlos",
+      "title": "Marketing contractor at Acme (contract ends 2027-03-31)",
+      "attributes": {
+        "tenant_id": "acme", "department": "marketing", "user_type": "contractor",
+        "clearance_level": 1, "account_status": "active", "pii_training": false,
+        "contract_end_date": "2027-03-31"
+      }
+    },
+    {
+      "id": "eve",
+      "title": "Sales analyst at Globex (a different tenant)",
+      "attributes": {
+        "tenant_id": "globex", "department": "sales", "user_type": "employee",
+        "clearance_level": 2, "account_status": "active", "pii_training": true
+      }
+    },
+    {
+      "id": "mallory",
+      "title": "Suspended Acme employee",
+      "attributes": {
+        "tenant_id": "acme", "department": "sales", "user_type": "employee",
+        "clearance_level": 2, "account_status": "suspended", "pii_training": true
+      }
+    }
+  ]
+}

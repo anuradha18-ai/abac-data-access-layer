@@ -1,0 +1,98 @@
+{
+  "tables": [
+    {
+      "name": "sales_orders",
+      "description": "Order lines per tenant",
+      "domain": "sales",
+      "classification": "internal",
+      "tenant_scope": "tenant",
+      "tenant_column": "tenant_id",
+      "contains_pii": true,
+      "partner_shareable": true,
+      "columns": [
+        {"name": "order_id"},
+        {"name": "tenant_id"},
+        {"name": "region"},
+        {"name": "product"},
+        {"name": "amount"},
+        {"name": "order_date"},
+        {"name": "customer_email", "tag": "pii", "mask": "partial_email"}
+      ]
+    },
+    {
+      "name": "customer_profiles",
+      "description": "Customer master data",
+      "domain": "sales",
+      "classification": "confidential",
+      "tenant_scope": "tenant",
+      "tenant_column": "tenant_id",
+      "contains_pii": true,
+      "partner_shareable": false,
+      "columns": [
+        {"name": "customer_id"},
+        {"name": "tenant_id"},
+        {"name": "full_name", "tag": "pii", "mask": "redact"},
+        {"name": "email", "tag": "pii", "mask": "partial_email"},
+        {"name": "segment"},
+        {"name": "region"},
+        {"name": "lifetime_value"},
+        {"name": "signup_date"}
+      ]
+    },
+    {
+      "name": "employee_salaries",
+      "description": "Compensation records",
+      "domain": "hr",
+      "classification": "restricted",
+      "tenant_scope": "tenant",
+      "tenant_column": "tenant_id",
+      "contains_pii": true,
+      "partner_shareable": false,
+      "columns": [
+        {"name": "employee_id"},
+        {"name": "tenant_id"},
+        {"name": "full_name", "tag": "pii", "mask": "redact"},
+        {"name": "department"},
+        {"name": "job_title"},
+        {"name": "salary", "tag": "financial", "mask": "redact"},
+        {"name": "bonus", "tag": "financial", "mask": "redact"},
+        {"name": "hire_date"}
+      ]
+    },
+    {
+      "name": "web_traffic",
+      "description": "Daily web analytics per tenant",
+      "domain": "marketing",
+      "classification": "internal",
+      "tenant_scope": "tenant",
+      "tenant_column": "tenant_id",
+      "contains_pii": false,
+      "partner_shareable": true,
+      "columns": [
+        {"name": "day"},
+        {"name": "tenant_id"},
+        {"name": "region"},
+        {"name": "channel"},
+        {"name": "sessions"},
+        {"name": "conversions"}
+      ]
+    },
+    {
+      "name": "public_benchmarks",
+      "description": "Industry benchmarks shared with every tenant",
+      "domain": "shared",
+      "classification": "public",
+      "tenant_scope": "global",
+      "contains_pii": false,
+      "partner_shareable": true,
+      "columns": [
+        {"name": "industry"},
+        {"name": "metric"},
+        {"name": "p25"},
+        {"name": "median"},
+        {"name": "p75"},
+        {"name": "year"}
+      ]
+    }
+  ]
+}
